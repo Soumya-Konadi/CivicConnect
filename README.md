@@ -267,6 +267,12 @@ cd frontend
 npm run dev
 ```
 
+If `/api/categories` returns HTTP 500 with a `NoClassDefFoundError` for
+`AnnotationCollector$TwoAnnotations`, stop the old backend process and restart it
+with `START_PROJECT.bat`. If needed, rebuild first with
+`cd backend; .\mvnw.cmd clean verify`. This refreshes the packaged backend and its
+Jackson dependencies; do not run a stale JAR from `backend\target`.
+
 ## Build and test
 
 Backend tests:
