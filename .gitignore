@@ -1,0 +1,33 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!**/.env.example
+!.env.*.example
+!**/.env.*.example
+
+# Java build output and local uploads
+**/target/
+**/uploads/
+backend/logs/
+*.log
+
+# Frontend dependencies and build output
+**/node_modules/
+**/dist/
+**/dist-ssr/
+
+# Local database exports and backups
+database/backups/
+*.sql
+!database/setup.sql
+*.sql.gz
+*.dump
+*.bak
+
+# Workspace-specific files
+.vscode/
+.idea/
+.github/modernize/
+.DS_Store
+Thumbs.db

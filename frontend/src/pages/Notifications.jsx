@@ -1,0 +1,4 @@
+import {useEffect,useState} from 'react';
+import {api} from '../api';
+import {Link} from 'react-router-dom';
+export default function Notifications(){const [items,setItems]=useState([]);useEffect(()=>{api.get('/notifications').then(r=>setItems(r.data))},[]);const read=async n=>{await api.patch(`/notifications/${n.id}/read`);setItems(items.map(x=>x.id===n.id?{...x,read:true}:x))};return <div><div className="page-heading"><div><span className="eyebrow">UPDATES</span><h1>Notifications</h1></div></div><div className="panel notification-list">{items.map(n=><div className={n.read?'notification read':'notification'} key={n.id}><div><b>{n.message}</b><small>{new Date(n.createdAt).toLocaleString()}</small></div>{n.complaintId&&<Link className="btn ghost small" to={`/complaints/${n.complaintId}`} onClick={()=>read(n)}>View</Link>}</div>)}{!items.length&&<div className="empty"><h3>No notifications</h3></div>}</div></div>}

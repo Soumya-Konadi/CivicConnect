@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+!.env.example
+target/
+uploads/
+logs/
+*.log
+*.sql
+*.sql.gz
+*.dump
+*.bak

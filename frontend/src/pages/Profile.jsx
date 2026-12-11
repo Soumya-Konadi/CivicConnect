@@ -1,0 +1,2 @@
+import {useAuth} from '../auth';
+export default function Profile(){const {user}=useAuth();return <div><div className="page-heading"><div><span className="eyebrow">ACCOUNT</span><h1>My profile</h1></div></div><div className="panel profile-card"><div className="avatar">{user?.name?.charAt(0)}</div><dl className="detail-list"><div><dt>Name</dt><dd>{user?.name}</dd></div><div><dt>Email</dt><dd>{user?.email}</dd></div><div><dt>Role</dt><dd>{user?.role}</dd></div></dl></div></div>}

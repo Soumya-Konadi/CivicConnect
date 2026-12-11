@@ -1,0 +1,6 @@
+import {useEffect,useState} from 'react';
+import {api} from '../api';
+import {Link} from 'react-router-dom';
+import {Status} from './CitizenDashboard';
+export default function MyComplaints(){const [data,setData]=useState({content:[]});const [search,setSearch]=useState('');useEffect(()=>{api.get('/complaints/mine?size=100').then(r=>setData(r.data))},[]);const list=(data.content||[])
+;return <div><div className="page-heading"><div><span className="eyebrow">COMPLAINT HISTORY</span><h1>My complaints</h1></div></div><div className="panel"><div className="toolbar"><input placeholder="Search complaints..." value={search} onChange={e=>setSearch(e.target.value)} /></div>{list.filter(c=>`${c.title}${c.trackingId}${c.category?.name}`.toLowerCase().includes(search.toLowerCase())).length?<div className="table-wrap"><table><thead><tr><th>ID</th><th>Title</th><th>Status</th><th>Priority</th><th>Actions</th></tr></thead><tbody>{list.filter(c=>`${c.title}${c.trackingId}${c.category?.name}`.toLowerCase().includes(search.toLowerCase())).map(c=><tr key={c.id}><td>{c.trackingId}</td><td>{c.title}</td><td><Status status={c.status}/></td><td>{c.priority}</td><td><Link className="btn ghost small" to={`/complaints/${c.id}`}>View</Link></td></tr>)}</tbody></table></div>:<div className="empty"><h3>No complaints found</h3></div>}</div></div>}
