@@ -243,7 +243,9 @@ From the project root, double-click `START_PROJECT.bat`, or run:
 .\START_PROJECT.bat
 ```
 
-It opens separate terminal windows for the Spring Boot backend and Vite frontend, inherits the configured database environment variables, and uses local image storage. It does not set or display database credentials.
+It starts Spring Boot and waits for `/api/health` before starting Vite, inherits the configured database environment variables, and uses local image storage. It reuses healthy services rather than launching duplicates, and opens the frontend once only when it starts a new frontend server. It does not set or display database credentials.
+
+To run the launcher from a terminal without opening a browser, set `CIVICCONNECT_OPEN_BROWSER=0` for that launch.
 
 The local URLs are:
 
