@@ -1,114 +1,292 @@
 # CivicConnect
 
-CivicConnect is a role-based civic issue reporting and resolution application. Citizens report issues with evidence and track progress; administrators assign and prioritize complaints; workers update progress and submit resolution evidence.
+CivicConnect is a full-stack civic issue reporting and resolution application. It connects citizens, municipal administrators, and field workers through a single complaint lifecycle, from reporting and assignment through resolution and feedback.
 
-## Architecture
+## Project objectives
 
-- **Frontend:** React, Vite, deployed as a Vercel static site.
-- **Backend:** Java 21, Spring Boot, deployed as a Docker web service on Render.
-- **Database:** TiDB Cloud Starter, using its MySQL-compatible protocol and required TLS.
-- **Image storage:** Private Cloudflare R2 bucket. The backend returns short-lived signed image URLs after authorization.
+- Make it straightforward for citizens to report local infrastructure and sanitation issues.
+- Provide tracking IDs, status history, notifications, and clear progress updates.
+- Give administrators tools to prioritize, search, assign, and analyze complaints.
+- Help workers manage assigned work and document completed repairs.
+- Keep authorization role-based and persist application data in MySQL.
 
-The original Aiven MySQL target was replaced with TiDB Cloud Starter to honor the no-paid-services requirement. Aiven currently lists its MySQL Developer plan as paid. TiDB Starter is free within its monthly quota; exceeding the quota blocks new connections until it resets unless billing is enabled. Check the current [TiDB Starter limits and pricing](https://docs.pingcap.com/tidbcloud/select-cluster-tier/) before launch.
+## Technology stack
 
-Render's Free web service sleeps after 15 minutes without traffic and its local filesystem is ephemeral. The public URL remains available, but a sleeping backend can take about a minute to wake. R2 is used so uploaded evidence survives restarts and redeploys. See [Render Free limitations](https://render.com/docs/free).
-
-## Run locally
-
-Requirements: Java 21, Maven 3.9+, Node.js, npm, and a MySQL-compatible database.
-
-1. Use `.env.example` as a variable checklist and configure the values in your shell or IDE. Spring Boot does not load `.env` files automatically.
-2. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and `SPRING_DATASOURCE_PASSWORD` for your local database.
-3. Generate a private JWT key locally (at least 32 random bytes) and set `JWT_SECRET`. Do not paste it into source files, GitHub, or chat.
-4. In `frontend`, copy `.env.example` to `.env.development.local` if needed. The development Vite proxy forwards `/api` and `/uploads` to the backend.
-5. Start the backend from `backend` with `mvn spring-boot:run`, then start the frontend from `frontend` with `npm ci` and `npm run dev`.
-
-The local upload provider is the default. Cloud credentials are not required for local development.
-
-## Configuration
-
-| Variable | Purpose |
+| Area | Technologies |
 | --- | --- |
-| `SPRING_DATASOURCE_URL` | JDBC URL; production TiDB URLs must use TLS and hostname verification. `DB_URL` is a local compatibility alias. |
-| `SPRING_DATASOURCE_USERNAME` | Database user from the TiDB connection dialog. `DB_USERNAME` is a local compatibility alias. |
-| `SPRING_DATASOURCE_PASSWORD` | Database password. `DB_PASSWORD` is a local compatibility alias. |
-| `JWT_SECRET` | Required HMAC signing secret; never commit it. Render generates this value from `render.yaml`. |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated, exact frontend origins. Do not use `*`. |
-| `APP_STORAGE_PROVIDER` | `local` for development or `r2` for production. |
-| `APP_UPLOAD_DIR` | Local-only upload directory; defaults to `./uploads`. |
-| `R2_ENDPOINT`, `R2_REGION`, `R2_BUCKET` | Private R2 endpoint, `auto` region, and bucket name. |
-| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 bucket-scoped credentials; store only in Render's secret environment. |
-| `R2_PRESIGNED_URL_TTL_SECONDS` | Lifetime of signed image URLs; defaults to one hour. |
-| `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Optional one-time admin creation or password rotation. Both must be set together. |
-| `BOOTSTRAP_WORKER_EMAIL`, `BOOTSTRAP_WORKER_PASSWORD` | Optional one-time worker creation or password rotation. |
-| `BOOTSTRAP_CITIZEN_EMAIL`, `BOOTSTRAP_CITIZEN_PASSWORD` | Optional citizen account creation or password rotation. |
+| Frontend | React, React Router, Vite, Axios, Recharts, Lucide |
+| Backend | Java 21+, Spring Boot 3, Spring Security, Spring Data JPA, Bean Validation |
+| Database | MySQL 8+ with Hibernate-managed tables |
+| Authentication | JWT bearer tokens and BCrypt password hashing |
+| Local evidence storage | Filesystem under `backend/uploads` |
+| Testing | JUnit 5, Mockito, Spring Security Test, Oxlint |
 
-Bootstrap credentials have no source-code defaults. If an account with the configured email already exists, its password is re-hashed with BCrypt. Remove each bootstrap email/password pair from Render after the first successful startup. Existing users and complaint records are not deleted.
+## Features
 
-## Deploy
+### Citizen
 
-### 1. Prepare GitHub
+- Register and sign in; new registrations receive the Citizen role.
+- Submit complaints with a category, location, description, and optional image.
+- Receive a complaint tracking ID and follow complaint history and status.
+- View notifications and submit feedback after resolution.
 
-The repository is configured for public source hosting. The root `.gitignore` excludes environment files, build output, local uploads, database backups, and editor/plugin state. Review `git status` before pushing; never add a real `.env` file, SQL dump, or R2/API credential.
+### Administrator
 
-After signing in to GitHub, create a public repository and push the `main` branch. GitHub authentication and repository creation must happen in your browser/credential manager; do not send a token or password in chat.
+- View current dashboard statistics and complaint analytics.
+- Search and filter complaints, update priority, and assign complaints to workers.
+- Manage users and complaint categories.
+- Export complaint data as CSV.
 
-From the project directory, review the candidate files, then commit and push after creating the empty GitHub repository:
+### Worker
 
-```powershell
-git status --short
-git add -A
-git status --short
-git commit -m "Prepare CivicConnect for deployment"
-git remote add origin https://github.com/<github-user>/<repository>.git
-git push -u origin main
+- View complaints assigned to their account.
+- Update progress and status, add remarks, and attach resolution evidence.
+
+## Screenshots
+
+These screenshots show public application pages and contain no account or complaint-history data.
+
+### Landing page
+
+![CivicConnect landing page](docs/screenshots/landing.png)
+
+### Sign-in page
+
+![CivicConnect sign-in page](docs/screenshots/login.png)
+
+## System architecture
+
+```mermaid
+flowchart LR
+    Citizen[Citizen browser]
+    Admin[Administrator browser]
+    Worker[Worker browser]
+    UI[React + Vite frontend<br/>localhost:5173]
+    API[Spring Boot REST API<br/>localhost:8080]
+    DB[(MySQL<br/>civicconnect_db)]
+    Files[(Local upload directory<br/>backend/uploads)]
+
+    Citizen --> UI
+    Admin --> UI
+    Worker --> UI
+    UI -->|Axios /api + JWT| API
+    API -->|Spring Data JPA| DB
+    API -->|Complaint and resolution images| Files
 ```
 
-Confirm that environment files, uploaded images, and database dumps are absent from the staged file list before committing.
+In development, Vite proxies `/api` and `/uploads` to the Spring Boot server. The backend validates JWT bearer tokens and enforces role permissions. Complaint and user records are persisted to MySQL; uploaded images are stored locally for this local-first project.
 
-### 2. Create the free TiDB database
+## Database schema
 
-1. Create a **TiDB Cloud Starter, MySQL-compatible** instance in a nearby region (Singapore is a reasonable pairing with the Render region in `render.yaml`).
-2. Keep the instance within the published free quota and do not enable pay-as-you-go if you require a hard $0 limit. Current Starter allowances and behavior are documented in the [TiDB plan guide](https://docs.pingcap.com/tidbcloud/select-cluster-tier/).
-3. Create/select the `civicconnect` database and copy the connection host, port, user prefix, and password from TiDB's **Connect** dialog. Starter connections require TLS; Java's system trust store supports TiDB's public certificate chain. Use `sslMode=VERIFY_IDENTITY` in the JDBC URL.
-4. In TiDB's public-endpoint firewall, allow the outbound CIDR ranges shown for the deployed Render service under **Connect → Outbound**. Do not open the database to all IP addresses.
+Hibernate creates or updates the relational tables at startup (`spring.jpa.hibernate.ddl-auto=update`). `database/setup.sql` creates the database and seeds the standard complaint categories; it does not contain application users or complaint records.
 
-### 3. Preserve existing database records
+```mermaid
+erDiagram
+    USERS ||--o{ COMPLAINTS : reports
+    USERS o|--o{ COMPLAINTS : assigned_worker
+    CATEGORIES ||--o{ COMPLAINTS : classifies
+    COMPLAINTS ||--o{ COMPLAINT_STATUS_HISTORY : records
+    USERS o|--o{ COMPLAINT_STATUS_HISTORY : changes
+    USERS ||--o{ NOTIFICATIONS : receives
+    COMPLAINTS ||--o| FEEDBACK : receives
 
-The existing local MySQL database is not changed by deployment preparation. Before deploying, take a logical backup to a location **outside this repository**, then import it into the new, empty TiDB database without `DROP` statements. Keep the local database and backup until row counts and application behavior are verified. TiDB Starter does not provide the paid-plan migration service; use a MySQL-compatible dump/import client and review any unsupported MySQL-specific statements before importing.
+    USERS {
+        bigint id PK
+        string name
+        string email UK
+        string password
+        string phone
+        string role
+        boolean active
+        datetime created_at
+    }
+    CATEGORIES {
+        bigint id PK
+        string name UK
+        string description
+        boolean active
+    }
+    COMPLAINTS {
+        bigint id PK
+        string tracking_id UK
+        string title
+        text description
+        bigint category_id FK
+        bigint citizen_id FK
+        bigint worker_id FK
+        string address
+        double latitude
+        double longitude
+        string status
+        string priority
+        string image_url
+        string resolution_image_url
+        datetime created_at
+        datetime resolved_at
+    }
+    COMPLAINT_STATUS_HISTORY {
+        bigint id PK
+        bigint complaint_id FK
+        bigint changed_by_id FK
+        string status
+        string remarks
+        datetime created_at
+    }
+    NOTIFICATIONS {
+        bigint id PK
+        bigint user_id FK
+        bigint complaint_id
+        string message
+        boolean read_flag
+        datetime created_at
+    }
+    FEEDBACK {
+        bigint id PK
+        bigint complaint_id FK_UK
+        int rating
+        text comment
+        datetime created_at
+    }
+```
 
-If existing admin or worker accounts are included in the backup, set the matching `BOOTSTRAP_*_EMAIL` and a newly generated password in Render before the first start. This rotates those existing hashes without deleting their user records. Never commit or share the dump; it may contain personal complaint data and password hashes.
+Complaint statuses are `SUBMITTED`, `UNDER_REVIEW`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, `CLOSED`, and `REJECTED`. Priorities are `LOW`, `MEDIUM`, `HIGH`, and `URGENT`. User roles are `CITIZEN`, `ADMIN`, and `WORKER`.
 
-### 4. Create private image storage
+## API endpoints
 
-1. Create a **private** Cloudflare R2 bucket and a bucket-scoped API token with object read/write access. Do not enable public bucket access.
-2. Use the account's R2 endpoint, bucket name, region `auto`, access key ID, and secret access key as Render environment variables.
-3. Copy existing files from `backend/uploads` to the bucket prefix `uploads/` using an S3-compatible client configured with the R2 endpoint. This preserves current database image paths such as `/uploads/<filename>`; the backend signs those object keys when serving complaint DTOs.
-4. Keep R2 usage within the monthly free allowance: currently 10 GB-month storage, 1 million Class A requests, and 10 million Class B requests. Check [R2 pricing and limits](https://developers.cloudflare.com/r2/pricing/) regularly; usage beyond the free allowance can be billed.
+All paths are relative to `http://localhost:8080`. Protected endpoints require `Authorization: Bearer <JWT>` as returned by login/registration.
 
-### 5. Deploy the backend to Render
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Backend health check |
+| `POST` | `/api/auth/register` | Public | Register a citizen |
+| `POST` | `/api/auth/login` | Public | Authenticate and receive a JWT |
+| `GET` | `/api/auth/me` | Signed-in user | Get current user profile |
+| `POST` | `/api/auth/logout` | Signed-in user | Logout response (remove the client token) |
+| `GET` | `/api/categories` | Public | List categories |
+| `POST` | `/api/categories` | Admin | Create a category |
+| `PUT` | `/api/categories/{id}` | Admin | Update a category |
+| `DELETE` | `/api/categories/{id}` | Admin | Delete a category |
+| `POST` | `/api/complaints` | Citizen | Create a complaint (`multipart/form-data`: `complaint`, optional `image`) |
+| `GET` | `/api/complaints/mine` | Citizen | List own complaints with pagination/sort |
+| `GET` | `/api/complaints/{id}` | Signed-in user | Get an authorized complaint |
+| `GET` | `/api/complaints` | Admin, Worker | Search/filter complaints |
+| `PATCH` | `/api/complaints/{id}/status` | Admin, Worker | Update complaint status |
+| `PATCH` | `/api/complaints/{id}/assign` | Admin | Assign a worker |
+| `PATCH` | `/api/complaints/{id}/progress` | Worker | Update progress; optional `resolutionImage` upload and remarks |
+| `GET` | `/api/complaints/assigned` | Worker | List complaints assigned to current worker |
+| `POST` | `/api/complaints/{id}/feedback` | Citizen | Submit feedback |
+| `GET` | `/api/notifications` | Signed-in user | List current user's notifications |
+| `PATCH` | `/api/notifications/{id}/read` | Signed-in user | Mark own notification as read |
+| `GET` | `/api/admin/stats` | Admin | Dashboard and analytics aggregates |
+| `GET` | `/api/admin/users` | Admin | List users |
+| `PATCH` | `/api/admin/users/{id}/active?active=true` | Admin | Activate/deactivate a user |
+| `GET` | `/api/admin/export` | Admin | Export complaints as CSV |
 
-1. In Render, create a **Blueprint** from the GitHub repository and select the `render.yaml` at the repository root.
-2. Supply `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `CORS_ALLOWED_ORIGINS`, and the R2 settings when prompted. Use `http://localhost:5173` for the initial CORS value; replace it with the Vercel production origin after deploying the frontend. Use the JDBC URL format shown by TiDB with `sslMode=VERIFY_IDENTITY`; do not embed the database password in the URL.
-3. Set `BOOTSTRAP_ADMIN_EMAIL` and a new `BOOTSTRAP_ADMIN_PASSWORD` to create the first admin or rotate a migrated admin's password. Render generates `JWT_SECRET` from the Blueprint. Remove both bootstrap values after the first successful startup. Optional worker/citizen bootstrap values can be added in Render only if needed.
-4. Confirm the Render health endpoint responds at `https://<render-service>.onrender.com/api/health`.
+## Local installation
 
-The Blueprint uses Render Free. It has no persistent local disk; production image uploads therefore require the R2 configuration above.
+### Prerequisites
 
-### 6. Deploy the frontend to Vercel
+- Windows 10/11
+- Java 21 or newer
+- Node.js and npm
+- MySQL 8+ running locally
 
-1. Import the GitHub repository in Vercel and set **Root Directory** to `frontend`.
-2. Use `npm run build` and output directory `dist`. `frontend/vercel.json` provides the React Router fallback.
-3. Set the Vercel production environment variable `VITE_API_URL` to `https://<render-service>.onrender.com/api`, then deploy.
-4. Copy the resulting Vercel production origin (for example, `https://<project>.vercel.app`) into Render's `CORS_ALLOWED_ORIGINS`. Redeploy the backend after changing it.
+### 1. Get the project
 
-`VITE_API_URL` is public build configuration, not a secret. Do not put database, JWT, or R2 credentials in Vercel frontend variables.
+```powershell
+git clone https://github.com/Soumya-Konadi/CivicConnect.git
+cd CivicConnect
+```
 
-## Verification
+### 2. Create the local database
 
-- Backend tests: `cd backend; mvn clean test`
-- Frontend lint: `cd frontend; npm run lint`
-- Frontend production build: `cd frontend; npm run build`
-- Backend health: `GET /api/health`
+Use the MySQL account already configured on your computer. Create the database/schema with:
 
-After deploying, test citizen registration, complaint image upload and tracking, admin assignment/priority, worker evidence upload and resolution, feedback, and role-based access. Check Render logs, TiDB usage, and R2 usage without copying secrets into logs or issue reports.
+```powershell
+mysql -u <your-mysql-user> -p < database\setup.sql
+```
+
+Enter the password only at MySQL's prompt; do not put it in this command or commit it. The SQL script creates `civicconnect_db` and inserts default categories. Hibernate creates the remaining tables on first backend startup. Existing records are not deleted.
+
+### 3. Configure environment variables
+
+The backend reads environment variables; Spring Boot does **not** load `.env` files by itself. Configure the variables in Windows Environment Variables or the terminal/IDE launch environment. The startup script inherits them and does not contain credentials.
+
+Provide the existing database values using either Spring's standard names or the local aliases:
+
+- `SPRING_DATASOURCE_URL` or `DB_URL` (for example, `jdbc:mysql://127.0.0.1:3306/civicconnect_db`)
+- `SPRING_DATASOURCE_USERNAME` or `DB_USERNAME`
+- `SPRING_DATASOURCE_PASSWORD` or `DB_PASSWORD`
+- `JWT_SECRET` (required; a random key of at least 32 bytes)
+
+`JWT_SECRET` is not a database credential. If it is not configured, `START_PROJECT.bat` creates a cryptographically random key for that launch only; existing login tokens will need to be renewed after restarting. To keep tokens valid across restarts, configure a private persistent `JWT_SECRET` in your Windows user environment.
+
+`frontend/.env.example` documents the frontend's local Vite proxy setting. Copy it to `frontend/.env.development.local` only if you want to override the default proxy. Local environment files are ignored by Git.
+
+### 4. Install frontend packages
+
+Run once after cloning (or after updating the package lockfile):
+
+```powershell
+cd frontend
+npm ci
+cd ..
+```
+
+The Maven wrapper is included; it downloads/uses the required Maven distribution on first run.
+
+## Start the application
+
+From the project root, double-click `START_PROJECT.bat`, or run:
+
+```powershell
+.\START_PROJECT.bat
+```
+
+It opens separate terminal windows for the Spring Boot backend and Vite frontend, inherits the configured database environment variables, and uses local image storage. It does not set or display database credentials.
+
+The local URLs are:
+
+- Frontend: <http://localhost:5173>
+- Backend health: <http://localhost:8080/api/health>
+- API documentation: <http://localhost:8080/swagger-ui.html>
+
+### Start services manually
+
+Backend (from the repository root):
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Frontend (in another terminal):
+
+```powershell
+cd frontend
+npm run dev
+```
+
+## Build and test
+
+Backend tests:
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+Frontend lint and production build:
+
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
+
+## Security and local data
+
+- Never commit real `.env` files, database credentials, JWT keys, database dumps, or personal complaint data.
+- Passwords are stored as BCrypt hashes. JWT signing uses a locally configured/generated secret.
+- Demo users are not seeded by default. Citizen accounts can self-register; optional bootstrap accounts must be explicitly configured outside source control.
+- Local image uploads are ignored by Git and remain on the computer running the backend.
